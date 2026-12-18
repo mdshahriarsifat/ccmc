@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CCMC Admin Dashboard</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ccmc-features.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="admin-page">
+<header><div class="nav-container"><a href="index.html" class="logo"><img src="images/logo.png" alt="CCMC Logo"><span class="logo-text">CCMC</span></a><div class="admin-nav-label"><i class="fas fa-shield-alt"></i> Management Portal</div><a href="index.html" class="admin-home-link">Back to website</a></div></header>
+<main class="admin-main container">
+  <section id="loginPanel" class="admin-login-card">
+    <div class="admin-mark"><i class="fas fa-user-lock"></i></div><h1>Admin Login</h1><p>Sign in with the account provided by the CCMC website administrator.</p>
+    <form id="loginForm">
+      <div class="form-group"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required placeholder="admin@example.com"></div>
+      <div class="form-group"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Your password"></div>
+      <button class="btn admin-submit" type="submit"><i class="fas fa-right-to-bracket"></i> Sign in</button>
+    </form>
+    <div id="loginMessage" class="ccmc-message" hidden></div>
+    <p class="admin-login-footnote">Accounts are created by the project owner. Public registration is disabled.</p>
+    <a href="index.html" class="back-home">← Return to CCMC website</a>
+  </section>
+
+  <section id="dashboardPanel" hidden>
+    <div class="dashboard-heading"><div><span class="eyebrow">CCMC CONTROL ROOM</span><h1>Website Dashboard</h1><p id="welcomeRole">Signed in</p></div><button id="logoutButton" class="btn btn-outline" type="button"><i class="fas fa-arrow-right-from-bracket"></i> Sign out</button></div>
+    <div id="dashboardMessage" class="ccmc-message" hidden></div>
+    <nav class="dashboard-tabs" aria-label="Dashboard sections">
+      <button class="dashboard-tab active" data-panel="membersPanel" data-role="admin" type="button"><i class="fas fa-users"></i> Team profiles</button>
+      <button class="dashboard-tab" data-panel="noticesPanel" data-role="admin,publisher" type="button"><i class="fas fa-bullhorn"></i> Notices</button>
+      <button class="dashboard-tab" data-panel="galleryPanel" data-role="admin,publisher" type="button"><i class="fas fa-images"></i> Gallery</button>
+      <button class="dashboard-tab" data-panel="applicationsPanel" data-role="admin" type="button"><i class="fas fa-file-signature"></i> Applications</button>
+    </nav>
+
+    <section id="membersPanel" class="dashboard-panel">
+      <div class="dashboard-columns">
+        <div class="dashboard-card">
+          <div class="dashboard-card-heading"><div><h2 id="memberFormHeading">Add a team profile</h2><p>Information entered here appears on the public team page.</p></div></div>
+          <form id="memberForm">
+            <input type="hidden" id="memberId">
+            <div class="form-grid two-col">
+              <div class="form-group"><label for="memberCategory">Category</label><select id="memberCategory" required><option value="executive">Executive committee</option><option value="advisor">Advisor</option><option value="member">General member</option><option value="former">Former member</option></select></div>
+              <div class="form-group"><label for="memberPosition">Position / designation</label><input id="memberPosition" required placeholder="e.g. President, Chief Advisor"></div>
+              <div class="form-group"><label for="memberName">Full name</label><input id="memberName" required></div>
+              <div class="form-group"><label for="memberSession">Session / affiliation</label><input id="memberSession" placeholder="e.g. B.Sc. 2024–25"></div>
+              <div class="form-group"><label for="memberWhatsapp">WhatsApp number</label><input id="memberWhatsapp" type="tel" placeholder="+8801XXXXXXXXX"></div>
+              <div class="form-group"><label for="memberEmail">Public email (optional)</label><input id="memberEmail" type="email"></div>
+              <div class="form-group full-span"><label for="memberImage">Profile picture</label><input id="memberImage" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG or WebP. Recommended square portrait, up to 3 MB.</small><img id="memberImagePreview" class="admin-image-preview" alt="Selected profile preview" hidden></div>
+              <div class="form-group full-span"><label for="memberBio">Short biography</label><textarea id="memberBio" rows="3" placeholder="A short introduction"></textarea></div>
+              <div class="form-group full-span"><label for="memberEducation">Education</label><textarea id="memberEducation" rows="3" placeholder="One qualification per line"></textarea><small>Example: B.Sc. (Honours) in Mathematics — Chittagong College</small></div>
+              <div class="form-group full-span"><label for="memberPersonal">Personal / professional details</label><textarea id="memberPersonal" rows="4" placeholder="One item per line, in Label: value format. Example:\nDepartment: Mathematics\nResearch interests: Number theory"></textarea></div>
+              <div class="form-group full-span"><label for="memberClubView">Their views about CCMC</label><textarea id="memberClubView" rows="4" placeholder="A quotation or personal reflection about the club"></textarea></div>
+              <div class="form-group"><label for="memberOrder">Display order</label><input id="memberOrder" type="number" min="0" value="100"></div>
+              <div class="form-group checkbox-field"><label><input id="memberPublished" type="checkbox" checked> Publish this profile on the website</label></div>
+            </div>
+            <div class="form-actions"><button class="btn" type="submit" id="saveMemberButton">Save profile</button><button class="btn btn-muted" type="button" id="resetMemberButton">Clear form</button></div>
+            <div id="memberMessage" class="ccmc-message" hidden></div>
+          </form>
+        </div>
+        <div class="dashboard-card"><div class="dashboard-card-heading"><div><h2>Team directory</h2><p>Edit a profile or remove it from the directory.</p></div><button class="small-action" id="refreshMembers" type="button" aria-label="Refresh team"><i class="fas fa-rotate"></i></button></div><div id="adminMemberList" class="admin-record-list"><p class="profile-muted">Loading profiles…</p></div></div>
+      </div>
+    </section>
+
+    <section id="noticesPanel" class="dashboard-panel" hidden><div class="dashboard-columns">
+      <div class="dashboard-card"><h2>Publish a notice</h2><p>Notices are shown on the website home page.</p>
+        <form id="noticeForm"><div class="form-group"><label for="noticeTitle">Notice title</label><input id="noticeTitle" required maxlength="180"></div><div class="form-group"><label for="noticeDescription">Description</label><textarea id="noticeDescription" rows="5" required maxlength="5000"></textarea></div><div class="form-group"><label for="noticeFile">Attachment (PDF or image, optional)</label><input id="noticeFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><small>Maximum 8 MB.</small></div><button class="btn" type="submit">Publish notice</button><div id="noticeMessage" class="ccmc-message" hidden></div></form>
+      </div>
+      <div class="dashboard-card"><h2>Recent notices</h2><div id="adminNoticeList" class="admin-record-list">No notices loaded.</div></div>
+    </div></section>
+
+    <section id="galleryPanel" class="dashboard-panel" hidden><div class="dashboard-columns">
+      <div class="dashboard-card"><h2>Add a gallery post</h2><p>Upload an event photograph and add its caption or story.</p>
+        <form id="galleryForm"><div class="form-group"><label for="galleryTitle">Post title</label><input id="galleryTitle" required maxlength="180"></div><div class="form-group"><label for="galleryDescription">Details / caption</label><textarea id="galleryDescription" rows="5" maxlength="5000" placeholder="Describe this moment or event…"></textarea></div><div class="form-group"><label for="galleryDate">Event date</label><input id="galleryDate" type="date"></div><div class="form-group"><label for="galleryImage">Photograph</label><input id="galleryImage" type="file" accept="image/jpeg,image/png,image/webp" required><small>JPG, PNG or WebP; maximum 8 MB.</small><img id="galleryImagePreview" class="admin-image-preview" alt="Selected gallery image" hidden></div><button class="btn" type="submit">Publish gallery post</button><div id="galleryMessage" class="ccmc-message" hidden></div></form>
+      </div>
+      <div class="dashboard-card"><h2>Recent gallery posts</h2><div id="adminGalleryList" class="admin-record-list">No posts loaded.</div></div>
+    </div></section>
+
+    <section id="applicationsPanel" class="dashboard-panel" hidden><div class="dashboard-card"><div class="dashboard-card-heading"><div><h2>Membership applications</h2><p>Applicant records, passport photos and generated PDFs. Visible to administrators only.</p></div><button class="small-action" id="refreshApplications" type="button" aria-label="Refresh applications"><i class="fas fa-rotate"></i></button></div><div id="applicationList" class="application-list"><p>Loading applications…</p></div></div></section>
+  </section>
+</main>
+<footer class="admin-footer"><div class="container">Chittagong College Math Club · Department of Mathematics</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="app-config.js"></script><script src="app-core.js"></script><script src="admin.js"></script>
+</body></html>
