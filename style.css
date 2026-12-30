@@ -36,20 +36,8 @@ header { background-color: var(--primary-light); padding: 15px 0; border-bottom:
 .hamburger { display: none; font-size: 1.8rem; cursor: pointer; color: var(--primary-dark); user-select: none; }
 
 /* --- Hero Section --- */
-.hero { position: relative; isolation: isolate; overflow: hidden; height: 70vh; min-height: 500px; background: linear-gradient(90deg, rgba(16, 27, 55, 0.88) 0%, rgba(16, 27, 55, 0.62) 52%, rgba(16, 27, 55, 0.28) 100%), url('images/hero-campus.webp') center 48%/cover no-repeat; display: flex; align-items: center; color: var(--text-light); }
-.hero-content { position: relative; z-index: 2; max-width: 600px; padding-left: 10%; }
-.math-symbols { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
-.math-symbols span { position: absolute; color: rgba(245, 243, 239, .24); font-family: 'Playfair Display', serif; font-size: clamp(2rem, 5vw, 5rem); font-weight: 600; text-shadow: 0 3px 18px rgba(0,0,0,.18); animation: mathSymbolFloat 8s ease-in-out infinite; }
-.math-symbols span:nth-child(1) { top: 12%; left: 57%; animation-delay: -1s; }
-.math-symbols span:nth-child(2) { top: 66%; left: 72%; animation-delay: -4s; font-size: clamp(2.6rem, 6vw, 6rem); }
-.math-symbols span:nth-child(3) { top: 18%; left: 84%; animation-delay: -2s; }
-.math-symbols span:nth-child(4) { top: 72%; left: 46%; animation-delay: -5s; }
-.math-symbols span:nth-child(5) { top: 43%; left: 91%; animation-delay: -3s; }
-.math-symbols span:nth-child(6) { top: 75%; left: 18%; animation-delay: -6s; font-size: clamp(1.5rem, 3vw, 3rem); }
-.math-symbols span:nth-child(7) { top: 8%; left: 38%; animation-delay: -2.5s; font-size: clamp(1.5rem, 3vw, 3rem); }
-.math-symbols span:nth-child(8) { top: 42%; left: 68%; animation-delay: -7s; }
-.math-symbols span:nth-child(9) { top: 78%; left: 87%; animation-delay: -1.5s; font-size: clamp(1.3rem, 2.8vw, 2.8rem); }
-@keyframes mathSymbolFloat { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-7deg); } 50% { transform: translate3d(10px, -20px, 0) rotate(7deg); } }
+.hero { position: relative; height: 70vh; min-height: 500px; background: linear-gradient(to right, rgba(16, 27, 55, 0.95) 40%, rgba(16, 27, 55, 0.4)), url('https://images.unsplash.com/photo-1541339907198-e08756dedf3f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80') center/cover; display: flex; align-items: center; color: var(--text-light); }
+.hero-content { max-width: 600px; padding-left: 10%; }
 .hero h2 { font-size: 1.5rem; font-weight: 400; margin-bottom: 10px; }
 .hero h1 { font-size: 5rem; letter-spacing: 2px; margin-bottom: 20px; }
 .hero-divider { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }

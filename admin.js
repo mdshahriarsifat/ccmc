@@ -6,9 +6,6 @@
   let currentRole = null;
   let currentUser = null;
   let allMembers = [];
-  let allNotices = [];
-  let allGalleryAlbums = [];
-  let editingGalleryIds = [];
 
   const status = (id, message, type = "info") => C.showMessage($(id), message, type);
   const clear = (id) => C.clearMessage($(id));
@@ -136,220 +133,47 @@
     if (error) alert(error.message); else await loadMembers();
   }
 
-  async function removePublicFiles(paths) {
-    const files = (paths || []).filter(Boolean);
-    if (!files.length) return null;
-    const { error } = await db.storage.from("ccmc-public").remove(files);
-    return error || null;
-  }
-
-  function resetNoticeForm() {
-    $("noticeForm").reset();
-    $("noticeId").value = "";
-    $("noticeFormHeading").textContent = "Publish a notice";
-    $("saveNoticeButton").textContent = "Publish notice";
-    $("noticeCurrentFile").hidden = true;
-    $("noticeCurrentFile").textContent = "";
-    clear("noticeMessage");
-  }
-
   async function loadNotices() {
     if (!db) return;
-    const { data, error } = await db.from("notices")
-      .select("id,title,description,file_url,file_path,file_name,published_at,is_published")
-      .order("published_at", { ascending: false });
+    const { data, error } = await db.from("notices").select("id,title,description,file_name,published_at").order("published_at", { ascending: false }).limit(12);
     if (error) { $("adminNoticeList").textContent = error.message; return; }
-    allNotices = data || [];
-    $("adminNoticeList").innerHTML = allNotices.length ? allNotices.map((item) => `
-      <div class="admin-record-row admin-manage-row">
-        <div class="admin-record-main"><strong>${esc(item.title)}</strong><small>${esc(C.formatDate(item.published_at))}${item.file_name ? ` · ${esc(item.file_name)}` : ""}${item.is_published === false ? " · Unpublished" : ""}</small></div>
-        <div class="record-actions"><button class="small-action" type="button" data-edit-notice="${esc(item.id)}">Edit</button><button class="small-action danger" type="button" data-delete-notice="${esc(item.id)}" aria-label="Delete ${esc(item.title)}"><i class="fas fa-trash"></i></button></div>
-      </div>`).join("") : `<p class="profile-muted">No notices published yet.</p>`;
-  }
-
-  function editNotice(id) {
-    const notice = allNotices.find((item) => String(item.id) === String(id));
-    if (!notice) return;
-    resetNoticeForm();
-    $("noticeId").value = notice.id;
-    $("noticeTitle").value = notice.title || "";
-    $("noticeDescription").value = notice.description || "";
-    $("noticeFormHeading").textContent = `Edit notice: ${notice.title}`;
-    $("saveNoticeButton").textContent = "Save changes";
-    const currentFile = $("noticeCurrentFile");
-    currentFile.textContent = notice.file_name ? `Current attachment: ${notice.file_name}. Choose a new file to replace it; leave the field empty to keep it.` : "This notice has no attachment.";
-    currentFile.hidden = false;
-    clear("noticeMessage");
-    switchPanel("noticesPanel");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function deleteNotice(id) {
-    const notice = allNotices.find((item) => String(item.id) === String(id));
-    if (!notice || !confirm(`Delete the notice “${notice.title}”? This cannot be undone.`)) return;
-    const { error } = await db.from("notices").delete().eq("id", id);
-    if (error) { status("noticeMessage", error.message || "Could not delete notice.", "error"); return; }
-    const cleanupError = notice.file_path ? await removePublicFiles([notice.file_path]) : null;
-    if ($("noticeId").value === String(id)) resetNoticeForm();
-    await loadNotices();
-    if (cleanupError) status("noticeMessage", "The notice was deleted, but its old attachment could not be removed from storage. Check Supabase Storage permissions.", "warning");
+    $("adminNoticeList").innerHTML = (data || []).length ? data.map((item) => `<div class="admin-record-row"><div><strong>${esc(item.title)}</strong><small>${esc(C.formatDate(item.published_at))}${item.file_name ? ` · ${esc(item.file_name)}` : ""}</small></div></div>`).join("") : `<p class="profile-muted">No notices published yet.</p>`;
   }
 
   async function postNotice(event) {
     event.preventDefault(); clear("noticeMessage");
-    const id = $("noticeId").value || null;
     const file = $("noticeFile").files[0];
-    if (file && (!/^application\/pdf$|^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024)) {
-      status("noticeMessage", "Attachment must be a PDF or JPG/PNG/WebP image up to 8 MB.", "error"); return;
-    }
-    const button = $("saveNoticeButton");
-    button.disabled = true;
-    const oldNotice = id ? allNotices.find((item) => String(item.id) === String(id)) : null;
+    if (file && (!/^application\/pdf$|^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024)) { status("noticeMessage", "Attachment must be a PDF or JPG/PNG/WebP image up to 8 MB.", "error"); return; }
+    const button = $("noticeForm").querySelector("button[type=submit]"); button.disabled = true;
     try {
-      let attachment = null;
+      let attachment = {};
       if (file) attachment = await C.uploadPublicFile(file, "notices");
-      const payload = {
-        title: $("noticeTitle").value.trim(),
-        description: $("noticeDescription").value.trim()
-      };
-      if (attachment) {
-        payload.file_url = attachment.url;
-        payload.file_path = attachment.path;
-        payload.file_name = file.name;
-      }
-      let result;
-      if (id) result = await db.from("notices").update(payload).eq("id", id);
-      else result = await db.from("notices").insert({ ...payload, file_url: attachment?.url || null, file_path: attachment?.path || null, file_name: file?.name || null, created_by: currentUser.id });
-      if (result.error) throw result.error;
-
-      const replacedPath = attachment && oldNotice?.file_path ? oldNotice.file_path : null;
-      const cleanupError = replacedPath ? await removePublicFiles([replacedPath]) : null;
-      resetNoticeForm();
-      status("noticeMessage", id ? "Notice updated successfully." : "Notice published successfully.", cleanupError ? "warning" : "success");
-      if (cleanupError) $("noticeMessage").textContent += " The previous attachment could not be removed from storage.";
-      await loadNotices();
-    } catch (error) {
-      status("noticeMessage", error.message || "Could not save notice.", "error");
-    } finally {
-      button.disabled = false;
-      button.textContent = $("noticeId").value ? "Save changes" : "Publish notice";
-    }
-  }
-
-  function groupGalleryItems(items) {
-    const groups = new Map();
-    (items || []).forEach((item) => {
-      const titleKey = String(item.title || "Untitled event").trim().toLocaleLowerCase();
-      const dateKey = String(item.event_date || "").slice(0, 10);
-      const key = `${titleKey}::${dateKey}`;
-      if (!groups.has(key)) groups.set(key, {
-        key, title: item.title || "Untitled event", description: item.description || "",
-        event_date: item.event_date || null, created_at: item.created_at || null, items: []
-      });
-      const group = groups.get(key);
-      if (!group.description && item.description) group.description = item.description;
-      if (!group.created_at || (item.created_at && item.created_at > group.created_at)) group.created_at = item.created_at;
-      group.items.push(item);
-    });
-    return Array.from(groups.values()).sort((a, b) => new Date(b.created_at || b.event_date || 0) - new Date(a.created_at || a.event_date || 0));
-  }
-
-  function resetGalleryForm() {
-    $("galleryForm").reset();
-    editingGalleryIds = [];
-    $("galleryFormHeading").textContent = "Create an event album";
-    $("saveGalleryButton").textContent = "Publish event album";
-    $("galleryImagePreviewGrid").innerHTML = "";
-    $("galleryImagePreviewGrid").hidden = true;
-    clear("galleryMessage");
+      const { error } = await db.from("notices").insert({ title: $("noticeTitle").value.trim(), description: $("noticeDescription").value.trim(), file_url: attachment.url || null, file_path: attachment.path || null, file_name: file ? file.name : null, created_by: currentUser.id });
+      if (error) throw error;
+      $("noticeForm").reset(); status("noticeMessage", "Notice published successfully.", "success"); await loadNotices();
+    } catch (error) { status("noticeMessage", error.message || "Could not publish notice.", "error"); }
+    finally { button.disabled = false; }
   }
 
   async function loadGallery() {
     if (!db) return;
-    const { data, error } = await db.from("gallery_items")
-      .select("id,title,description,image_url,image_path,event_date,created_at")
-      .order("created_at", { ascending: false });
+    const { data, error } = await db.from("gallery_items").select("id,title,image_url,event_date,created_at").order("created_at", { ascending: false }).limit(12);
     if (error) { $("adminGalleryList").textContent = error.message; return; }
-    allGalleryAlbums = groupGalleryItems(data || []);
-    $("adminGalleryList").innerHTML = allGalleryAlbums.length ? allGalleryAlbums.map((album, index) => `
-      <div class="admin-record-row admin-gallery-row admin-manage-row">
-        <div class="admin-gallery-thumbs">${album.items.slice(0, 3).map((item) => `<img src="${esc(item.image_url)}" alt="" loading="lazy">`).join("")}</div>
-        <div class="admin-record-main"><strong>${esc(album.title)}</strong><small>${esc(C.formatDate(album.event_date || album.created_at))} · ${album.items.length} ${album.items.length === 1 ? "photo" : "photos"}</small></div>
-        <div class="record-actions"><button class="small-action" type="button" data-edit-gallery="${index}">Edit</button><button class="small-action danger" type="button" data-delete-gallery="${index}" aria-label="Delete ${esc(album.title)} album"><i class="fas fa-trash"></i></button></div>
-      </div>`).join("") : `<p class="profile-muted">No event albums published yet.</p>`;
-  }
-
-  function editGalleryAlbum(index) {
-    const album = allGalleryAlbums[index];
-    if (!album) return;
-    resetGalleryForm();
-    editingGalleryIds = album.items.map((item) => item.id);
-    $("galleryTitle").value = album.title || "";
-    $("galleryDescription").value = album.description || "";
-    $("galleryDate").value = album.event_date ? String(album.event_date).slice(0, 10) : "";
-    $("galleryFormHeading").textContent = `Edit event album: ${album.title}`;
-    $("saveGalleryButton").textContent = "Save album changes";
-    const preview = $("galleryImagePreviewGrid");
-    preview.innerHTML = `<span class="gallery-preview-label">Current photos (${album.items.length})</span>` + album.items.map((item) => `<img src="${esc(item.image_url)}" alt="Current event photo" loading="lazy">`).join("");
-    preview.hidden = false;
-    clear("galleryMessage");
-    switchPanel("galleryPanel");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function deleteGalleryAlbum(index) {
-    const album = allGalleryAlbums[index];
-    if (!album || !confirm(`Delete “${album.title}” and all ${album.items.length} photos in this event album? This cannot be undone.`)) return;
-    const ids = album.items.map((item) => item.id);
-    const { error } = await db.from("gallery_items").delete().in("id", ids);
-    if (error) { status("galleryMessage", error.message || "Could not delete event album.", "error"); return; }
-    const paths = album.items.map((item) => item.image_path).filter(Boolean);
-    const cleanupError = await removePublicFiles(paths);
-    if (editingGalleryIds.some((id) => ids.includes(id))) resetGalleryForm();
-    await loadGallery();
-    if (cleanupError) status("galleryMessage", "The album was deleted, but one or more image files could not be removed from storage. Check Supabase Storage permissions.", "warning");
+    $("adminGalleryList").innerHTML = (data || []).length ? data.map((item) => `<div class="admin-record-row admin-gallery-row"><img src="${esc(item.image_url)}" alt=""><div><strong>${esc(item.title)}</strong><small>${esc(C.formatDate(item.event_date || item.created_at))}</small></div></div>`).join("") : `<p class="profile-muted">No gallery posts published yet.</p>`;
   }
 
   async function postGallery(event) {
     event.preventDefault(); clear("galleryMessage");
-    const files = Array.from($("galleryImage").files || []);
-    const invalid = files.find((file) => !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024);
-    if (invalid) { status("galleryMessage", `“${invalid.name}” is not a supported image or exceeds 8 MB.`, "error"); return; }
-    if (!files.length && !editingGalleryIds.length) { status("galleryMessage", "Choose at least one event photograph.", "error"); return; }
-
-    const button = $("saveGalleryButton");
-    button.disabled = true;
+    const file = $("galleryImage").files[0];
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 8 * 1024 * 1024) { status("galleryMessage", "Choose a JPG, PNG or WebP image up to 8 MB.", "error"); return; }
+    const button = $("galleryForm").querySelector("button[type=submit]"); button.disabled = true;
     try {
-      const payload = {
-        title: $("galleryTitle").value.trim(),
-        description: $("galleryDescription").value.trim() || null,
-        event_date: $("galleryDate").value || null
-      };
-
-      if (editingGalleryIds.length) {
-        const updateResult = await db.from("gallery_items").update(payload).in("id", editingGalleryIds);
-        if (updateResult.error) throw updateResult.error;
-      }
-
-      if (files.length) {
-        const uploadedFiles = await Promise.all(files.map((file) => C.uploadPublicFile(file, "gallery")));
-        const rows = uploadedFiles.map((uploaded, index) => ({
-          ...payload, image_url: uploaded.url, image_path: uploaded.path, created_by: currentUser.id
-        }));
-        const insertResult = await db.from("gallery_items").insert(rows);
-        if (insertResult.error) throw insertResult.error;
-      }
-
-      const wasEditing = editingGalleryIds.length > 0;
-      resetGalleryForm();
-      status("galleryMessage", wasEditing ? "Event album updated successfully." : `Event album published with ${files.length} ${files.length === 1 ? "photo" : "photos"}.`, "success");
-      await loadGallery();
-    } catch (error) {
-      status("galleryMessage", error.message || "Could not save event album.", "error");
-    } finally {
-      button.disabled = false;
-      button.textContent = editingGalleryIds.length ? "Save album changes" : "Publish event album";
-    }
+      const uploaded = await C.uploadPublicFile(file, "gallery");
+      const { error } = await db.from("gallery_items").insert({ title: $("galleryTitle").value.trim(), description: $("galleryDescription").value.trim() || null, image_url: uploaded.url, image_path: uploaded.path, event_date: $("galleryDate").value || null, created_by: currentUser.id });
+      if (error) throw error;
+      $("galleryForm").reset(); $("galleryImagePreview").hidden = true; status("galleryMessage", "Gallery post published.", "success"); await loadGallery();
+    } catch (error) { status("galleryMessage", error.message || "Could not publish gallery post.", "error"); }
+    finally { button.disabled = false; }
   }
 
   async function loadApplications() {
@@ -379,26 +203,8 @@
   document.querySelectorAll(".dashboard-tab").forEach((button) => button.addEventListener("click", () => switchPanel(button.dataset.panel)));
   $("memberForm").addEventListener("submit", saveMember); $("resetMemberButton").addEventListener("click", resetMemberForm); $("refreshMembers").addEventListener("click", loadMembers);
   $("adminMemberList").addEventListener("click", (event) => { const edit = event.target.closest("[data-edit-member]"); const del = event.target.closest("[data-delete-member]"); if (edit) editMember(edit.dataset.editMember); if (del) deleteMember(del.dataset.deleteMember); });
-  $("noticeForm").addEventListener("submit", postNotice); $("resetNoticeButton").addEventListener("click", resetNoticeForm); $("refreshNotices").addEventListener("click", loadNotices);
-  $("adminNoticeList").addEventListener("click", (event) => { const edit = event.target.closest("[data-edit-notice]"); const del = event.target.closest("[data-delete-notice]"); if (edit) editNotice(edit.dataset.editNotice); if (del) deleteNotice(del.dataset.deleteNotice); });
-  $("galleryForm").addEventListener("submit", postGallery); $("resetGalleryButton").addEventListener("click", resetGalleryForm); $("refreshGallery").addEventListener("click", loadGallery);
-  $("adminGalleryList").addEventListener("click", (event) => { const edit = event.target.closest("[data-edit-gallery]"); const del = event.target.closest("[data-delete-gallery]"); if (edit) editGalleryAlbum(Number(edit.dataset.editGallery)); if (del) deleteGalleryAlbum(Number(del.dataset.deleteGallery)); });
-  $("refreshApplications").addEventListener("click", loadApplications);
-  $("memberImage").addEventListener("change", (event) => previewImage(event, "memberImagePreview"));
-  $("galleryImage").addEventListener("change", previewGalleryFiles);
-
-  function previewGalleryFiles(event) {
-    const files = Array.from(event.target.files || []);
-    const preview = $("galleryImagePreviewGrid");
-    if (!files.length) {
-      if (!editingGalleryIds.length) { preview.innerHTML = ""; preview.hidden = true; }
-      return;
-    }
-    const existing = editingGalleryIds.length ? allGalleryAlbums.find((album) => album.items.some((item) => editingGalleryIds.includes(item.id))) : null;
-    preview.innerHTML = existing ? `<span class="gallery-preview-label">Current photos (${existing.items.length})</span>${existing.items.map((item) => `<img src="${esc(item.image_url)}" alt="Current event photo">`).join("")}` : "";
-    preview.innerHTML += `<span class="gallery-preview-label">New photos (${files.length})</span>` + files.map((file) => `<img src="${esc(URL.createObjectURL(file))}" alt="${esc(file.name)}">`).join("");
-    preview.hidden = false;
-  }
+  $("noticeForm").addEventListener("submit", postNotice); $("galleryForm").addEventListener("submit", postGallery); $("refreshApplications").addEventListener("click", loadApplications);
+  $("memberImage").addEventListener("change", (event) => previewImage(event, "memberImagePreview")); $("galleryImage").addEventListener("change", (event) => previewImage(event, "galleryImagePreview"));
 
   function previewImage(event, imageId) {
     const file = event.target.files[0]; const image = $(imageId); if (!file) { image.hidden = true; return; }
